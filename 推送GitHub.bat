@@ -25,7 +25,7 @@ chcp 65001 >nul
 echo.
 echo  plumb · 推送到 GitHub
 echo  ----------------------
-echo  远端：https://github.com/Oxen112774/Plumb.git
+echo  远端：https://github.com/Oxen112774/plumb.git
 echo.
 
 where git >nul 2>nul
@@ -137,7 +137,7 @@ echo.
 echo  ----------------------
 echo  推送成功。
 echo.
-echo  仓库地址：https://github.com/Oxen112774/Plumb
+echo  仓库地址：https://github.com/Oxen112774/plumb
 echo.
 echo  正在核对远端...
 %GITCRED% fetch origin main >nul 2>&1

@@ -152,7 +152,7 @@ echo
 echo "----------------------"
 echo "推送成功"
 echo
-echo "仓库：https://github.com/Oxen112774/Plumb"
+echo "仓库：https://github.com/Oxen112774/plumb"
 echo
 git fetch origin 2>/dev/null
 echo "远端文件数：$(git ls-tree --name-only -r origin/main | wc -l | tr -d ' ')"

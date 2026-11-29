@@ -12,11 +12,11 @@ zero-dependency single binary, read-only `/proc`, every verdict cites its eviden
 </div>
 
 <div align="center">
-  <a href="https://github.com/Oxen112774/Plumb/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Oxen112774/Plumb/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/Oxen112774/Plumb/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Oxen112774/Plumb?label=release&color=22d3ee"></a>
-  <img alt="Downloads" src="https://img.shields.io/github/downloads/Oxen112774/Plumb/total?color=22d3ee">
-  <img alt="Stars" src="https://img.shields.io/github/stars/Oxen112774/Plumb?style=social">
-  <img alt="License" src="https://img.shields.io/github/license/Oxen112774/Plumb?color=22d3ee">
+  <a href="https://github.com/Oxen112774/plumb/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Oxen112774/plumb/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/Oxen112774/plumb/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Oxen112774/plumb?label=release&color=22d3ee"></a>
+  <img alt="Downloads" src="https://img.shields.io/github/downloads/Oxen112774/plumb/total?color=22d3ee">
+  <img alt="Stars" src="https://img.shields.io/github/stars/Oxen112774/plumb?style=social">
+  <img alt="License" src="https://img.shields.io/github/license/Oxen112774/plumb?color=22d3ee">
   <img alt="Go" src="https://img.shields.io/badge/go-1.24-00ADD8?logo=go&logoColor=white">
 </div>
 
