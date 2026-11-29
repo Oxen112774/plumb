@@ -4,6 +4,68 @@
 
 `plumb` 只回答一个问题：**这台服务器为什么慢，谁干的。**
 
+**One command tells you *why this Linux server is slow, and who is causing it* —
+zero-dependency single binary, read-only `/proc`, every verdict cites its evidence.**
+
+<div align="center">
+  <img src="docs/demo.gif" width="820" alt="plumb 真实运行输出（演示数据集）">
+</div>
+
+<div align="center">
+  <a href="https://github.com/Oxen112774/Plumb/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Oxen112774/Plumb/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/Oxen112774/Plumb/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Oxen112774/Plumb?label=release&color=22d3ee"></a>
+  <img alt="Downloads" src="https://img.shields.io/github/downloads/Oxen112774/Plumb/total?color=22d3ee">
+  <img alt="Stars" src="https://img.shields.io/github/stars/Oxen112774/Plumb?style=social">
+  <img alt="License" src="https://img.shields.io/github/license/Oxen112774/Plumb?color=22d3ee">
+  <img alt="Go" src="https://img.shields.io/badge/go-1.24-00ADD8?logo=go&logoColor=white">
+</div>
+
+## 装起来（30 秒）
+
+Linux / macOS：
+
+```sh
+curl -sLO https://github.com/Oxen112774/plumb/releases/latest/download/plumb_linux_amd64.tar.gz
+tar -xzf plumb_linux_amd64.tar.gz && sudo install -m 0755 plumb /usr/local/bin/plumb
+```
+
+Windows 是 zip（Windows 不认 tar.gz）：
+
+```bat
+curl -sLO https://github.com/Oxen112774/plumb/releases/latest/download/plumb_windows_amd64.zip
+```
+
+有 Go 就 `go install github.com/Oxen112774/plumb/cmd/plumb@latest`。
+**完整归因需要 root**，见 [权限](#权限)。完整安装说明见 [安装](#安装)。
+
+## 什么时候用 plumb
+
+| 你遇到的是 | plumb 告诉你 |
+| --- | --- |
+| CPU 不高，但整机卡 | 过去 10 秒有多少时间所有任务都在**等**磁盘 / 内存（PSI 等待压力，不是利用率） |
+| `kill -9` 杀不掉的进程 | 线程卡在哪个内核函数（wchan），以及整条内核栈 —— 告诉你它在等什么 |
+| 容器被 OOM kill | cgroup 限额用了多少、`oom_kill` 事件实际发生过几次 |
+| 机器突然变慢 | 元凶进程 + 它持有的文件 + 每条判定的证据出处 |
+
+不画图、不存历史、不启动任何外部进程；默认跑一次出一份报告就退出。
+
+<details>
+<summary><b>更多章节</b>：说人话 · 输出模式 · 多语言 · -watch · 知识树 -why · 容器 · K8s · 快照 · 退出码 · 开发 · 已知局限</summary>
+
+- [和监控面板的区别](#和监控面板的区别) —— 监控面板回答「数字是多少」，plumb 回答「为什么慢、谁干的」
+- [说人话：`-voice`](#说人话voice) —— 先说这是什么性质的问题、现在该做什么，再给数字
+- [输出模式](#输出模式) —— `-json` / `-raw` / `-paste`（可直接贴论坛求助）
+- [多语言](#多语言) —— `-lang zh|en|auto`
+- [一直看着：`-watch`](#一直看着-watch) —— 只在情况变化时说话
+- [可选的一层：`-ai`](#可选的一层-ai) —— 用模型补一段综合判断
+- [从「数字」到「结论」](#从数字到结论线程wchan被堵住的文件) —— 为什么 CPU 不高却卡得要死
+- [查名字：`plumb -why`](#查名字plumb--why) —— 内核等待点 / 判定项 / /proc 文件名的知识树
+- [容器里也在说实话](#容器里也在说实话) / [Kubernetes](#kubernetes)
+- [快照](#把现场存下来快照) / [三个退出码](#三个退出码) —— 接入巡检脚本
+- [已知局限](#已知局限) —— 它不做什么
+
+</details>
+
 它不画图，不存历史，不需要配置。默认运行一次，输出一份带元凶进程和证据出处的判定，然后退出；加 `-watch` 才会一直看着，而且只在情况变化时说话。
 
 下面是**一次真实运行的输出**（数据来自仓库里的 `testdata/demo` 演示数据集，不是生产数字；为控制篇幅，中间用 `…` 省掉了四节）：
@@ -209,7 +271,7 @@ plumb -ai
 
 > **开 `-ai` 之前要知道**：这份诊断（主机名、进程名、判定、文件路径）会发到那台主机上。这是别人基础设施的描述，所以 plumb 每次都会把目标主机打在 stderr 上，不藏在文档里。
 
-## 30 秒装起来
+## 从源码装起来
 
 ```sh
 git clone https://github.com/Oxen112774/plumb
