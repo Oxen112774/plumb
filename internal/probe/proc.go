@@ -34,6 +34,15 @@ type Process struct {
 	LastCPU      int  `json:"last_cpu"`
 	LastCPUKnown bool `json:"last_cpu_known"`
 
+	// StartTime is field 22 of /proc/<pid>/stat: the time the process started,
+	// in clock ticks since boot. It is the kernel's own identity for a PID —
+	// two snapshots that both see PID 3000 are only the same process if their
+	// starttime matches. Without it a PID reused between samples pairs the new
+	// process's small counters with the dead one's large baseline, and a
+	// short-lived CPU burner reads as thousands of cores.
+	StartTime  uint64 `json:"start_time"`
+	StartKnown bool   `json:"start_known"`
+
 	// BlkIOTicks is cumulative time blocked on block I/O (see procStatFields).
 	BlkIOTicks uint64 `json:"blkio_ticks"`
 	BlkIOKnown bool   `json:"blkio_known"`
@@ -131,6 +140,8 @@ func readProcess(r Root, pid int) (Process, error) {
 		BlkIOKnown:   st.BlkIOKnown,
 		LastCPU:      st.LastCPU,
 		LastCPUKnown: st.LastCPUKnown,
+		StartTime:    st.StartTime,
+		StartKnown:   st.StartKnown,
 	}
 
 	if data, err := r.ReadFile(dir + "/io"); err == nil {
@@ -168,6 +179,14 @@ type procStatFields struct {
 	// guess from two unrelated facts: something is busy, and a core is busy.
 	LastCPU      int
 	LastCPUKnown bool
+
+	// StartTime is field 22, starttime: clock ticks since boot when the task
+	// started. It is the one field that says whether two readings of the same
+	// PID are the same process. Unlike field 39/42 it is present on every
+	// kernel (it precedes rss, which the parser already requires), so it is
+	// read unconditionally rather than guarded by a length check.
+	StartTime  uint64
+	StartKnown bool
 
 	// BlkIOTicks is field 42, delayacct_blkio_ticks: cumulative time this task
 	// spent blocked on block I/O. It is the one counter that measures being
@@ -238,6 +257,15 @@ func parseProcStat(data []byte) (procStatFields, error) {
 	if out.RSSPages, err = at(21, "rss"); err != nil { // field 24
 		return out, err
 	}
+	// Field 22 (starttime) is required before field 24 is reachable, so it is
+	// never absent once we get here. Parse it explicitly and mark it known
+	// rather than leaving the zero value: ProcessByPID pairs two samples by
+	// PID, and a zero starttime on both sides would look like a match even
+	// when the field was never read — defeating the whole reuse check.
+	if out.StartTime, err = at(19, "starttime"); err != nil { // field 22
+		return out, err
+	}
+	out.StartKnown = true
 	// Field 39 is a plain counter on every kernel that writes it, but a line
 	// truncated before it is a missing measurement, not an error — the same
 	// rule as field 42 below.

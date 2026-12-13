@@ -76,3 +76,9 @@ _*.txt
 # （Windows 拒绝任何对 NUL 设备的路径操作）。只能挡在仓库外。
 # 真正该修的是那些命令里的 `2>nul` —— 在 Git Bash 下要写 2>/dev/null。
 /nul
+
+# ---- 真机验证产物 ----
+# scripts/validate.sh 跑出来的证据目录与临时二进制，不入库；
+# 摘要人工挑出有代表性的片段贴进 docs/VALIDATION.md。
+/validation/
+/plumb-linux-*

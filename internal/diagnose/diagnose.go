@@ -333,7 +333,12 @@ func Analyze(prev, cur probe.Snapshot, opts Options) Report {
 	// counters inside them span, so the real gap there measures how fast this
 	// tool can open files — not the interval the user is asking about.
 	interval := opts.Interval
-	if !opts.PrevIsArchive {
+	// The real gap between two live snapshots is what the counters span, so
+	// divide by that — unless prev is absent (single-sample mode, where
+	// prev.At is the zero time and subtracting it would yield the age of the
+	// universe) or came from an archive (whose At is the read time, not the
+	// sample time).
+	if !opts.PrevIsArchive && !prev.At.IsZero() {
 		if d := cur.At.Sub(prev.At); d > 0 {
 			interval = d
 		}
@@ -585,7 +590,14 @@ func (a *analysis) diffs() []procDiff {
 	out := make([]procDiff, 0, len(a.cur.Procs))
 	for _, p := range a.cur.Procs {
 		d := procDiff{proc: p}
-		if before, ok := prevByPID[p.PID]; ok {
+		// Pair on PID only while the PID still names the same process. A PID
+		// is reused the instant its owner exits; without the starttime check
+		// the new owner inherits the dead one's cumulative counters. If the
+		// newcomer is a CPU burner that started mid-window, prev's baseline
+		// is near zero and its ticks read as thousands of cores; if it barely
+		// ran, sub clamps to zero and a real process vanishes from the
+		// ranking. Either way the answer is wrong.
+		if before, ok := prevByPID[p.PID]; ok && sameProcess(before, p) {
 			d.ticks = sub(p.CPUTicks(), before.CPUTicks())
 			if p.IOKnown && before.IOKnown {
 				d.read = sub(p.ReadBytes, before.ReadBytes)
@@ -596,6 +608,19 @@ func (a *analysis) diffs() []procDiff {
 		out = append(out, d)
 	}
 	return out
+}
+
+// sameProcess reports whether two readings of the same PID are the same task.
+// starttime (field 22 of /proc/<pid>/stat) is the kernel's own identity for a
+// PID, so a mismatch means the PID was reused between samples and the prev
+// counters belong to a process that no longer exists. When either side could
+// not read starttime we fall back to PID equality: a missing identity is not a
+// reason to throw away a measurement, only to be less certain of it.
+func sameProcess(prev, cur probe.Process) bool {
+	if prev.StartKnown && cur.StartKnown {
+		return prev.StartTime == cur.StartTime
+	}
+	return true
 }
 
 // TopIO names the processes that moved the most data to or from storage

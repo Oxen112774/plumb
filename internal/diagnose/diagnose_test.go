@@ -269,3 +269,93 @@ func TestArchiveIntervalUsesTheNominalWindow(t *testing.T) {
 		}
 	})
 }
+
+// sameProcess is the guard against PID reuse: two readings of the same PID are
+// only the same task when their starttime matches. A missing starttime on
+// either side falls back to PID equality rather than discarding the reading.
+func TestSameProcessPairsByStarttime(t *testing.T) {
+	cases := []struct {
+		name string
+		prev probe.Process
+		cur  probe.Process
+		want bool
+	}{
+		{"matching starttime", probe.Process{StartTime: 5, StartKnown: true}, probe.Process{StartTime: 5, StartKnown: true}, true},
+		{"reused PID (different starttime)", probe.Process{StartTime: 5, StartKnown: true}, probe.Process{StartTime: 9, StartKnown: true}, false},
+		{"prev starttime unknown falls back to PID", probe.Process{StartKnown: false}, probe.Process{StartTime: 9, StartKnown: true}, true},
+		{"cur starttime unknown falls back to PID", probe.Process{StartTime: 5, StartKnown: true}, probe.Process{StartKnown: false}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := sameProcess(c.prev, c.cur); got != c.want {
+				t.Errorf("sameProcess = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// A PID is reused the instant its owner exits. Pairing the new owner's
+// counters with the dead process's baseline is exactly how a reused PID used
+// to read as "9900 cores": the newcomer starts mid-window with a small or zero
+// baseline from a different task, and its real ticks get divided by the window.
+// starttime is what keeps the two processes apart.
+func TestPIDReuseDoesNotAttributeDeadProcessCounters(t *testing.T) {
+	mk := func(pid int, start uint64, read uint64) probe.Process {
+		return probe.Process{PID: pid, Name: "worker", StartTime: start, StartKnown: true, ReadBytes: read, IOKnown: true}
+	}
+	critical := psi(42.1, 17.4)
+
+	t.Run("matching starttime attributes the delta", func(t *testing.T) {
+		prev := probe.Snapshot{At: time.Now().Add(-time.Second), Procs: []probe.Process{mk(3000, 100, 0)}}
+		cur := probe.Snapshot{At: time.Now(), Procs: []probe.Process{mk(3000, 100, 1_000_000_000)}, Pressure: critical}
+		rep := Analyze(prev, cur, Options{Interval: time.Second})
+		f := findArea(rep, "磁盘 IO")
+		if f == nil {
+			t.Fatal("no IO finding")
+		}
+		found := false
+		for _, c := range f.Culprits {
+			if c.PID == 3000 {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("PID 3000 with matching starttime should be the IO culprit, got %+v", f.Culprits)
+		}
+	})
+
+	t.Run("reused PID is not treated as the same process", func(t *testing.T) {
+		// prev: PID 3000 (starttime 100) read nothing — a dead process.
+		// cur : PID 3000 was reused (starttime 200); the new owner read 1 GB.
+		// Without the starttime check this pairs to a 1 GB/s delta and names
+		// the reused PID as the culprit; with it, no pairing → no culprit.
+		prev := probe.Snapshot{At: time.Now().Add(-time.Second), Procs: []probe.Process{mk(3000, 100, 0)}}
+		cur := probe.Snapshot{At: time.Now(), Procs: []probe.Process{mk(3000, 200, 1_000_000_000)}, Pressure: critical}
+		rep := Analyze(prev, cur, Options{Interval: time.Second})
+		f := findArea(rep, "磁盘 IO")
+		if f == nil {
+			t.Fatal("no IO finding")
+		}
+		for _, c := range f.Culprits {
+			if c.PID == 3000 {
+				t.Fatalf("reused PID 3000 (starttime 100→200) was attributed as a culprit; must be treated as a new process: %+v", f.Culprits)
+			}
+		}
+	})
+}
+
+// In single-sample mode prev is the zero value, so prev.At is the zero time.
+// cur.At.Sub(prev.At) would then be the age of the universe — that must not
+// become the divisor, or it silently rescales every rate and prints a garbage
+// window. The interval stays at the nominal value (0) and SingleSample is set.
+func TestSingleSampleKeepsNominalInterval(t *testing.T) {
+	cur := probe.Snapshot{At: time.Now(), Pressure: psi(1, 0)}
+	rep := Analyze(probe.Snapshot{}, cur, Options{Interval: 0})
+
+	if rep.Interval != 0 {
+		t.Errorf("single-sample interval = %v, want 0 (must not fall back to cur.At - zero time)", rep.Interval)
+	}
+	if !rep.SingleSample {
+		t.Error("SingleSample = false with a zero prev")
+	}
+}

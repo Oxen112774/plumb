@@ -1,0 +1,34 @@
+name: 真机验证
+
+# 在真实 Linux /proc 上跑受控场景，产出可追溯证据。
+# 与 CI 的区别：CI 只证明"代码在 fixture 上对"；这个工作流证明
+# "plumb 在一台真实机器的 /proc 上行为合理"。
+#
+# 触发：推送到 main 时自动跑；也可在 Actions 页手动 workflow_dispatch。
+# 不放在 PR 里跑，避免每次开 PR 都起 burner 占满 runner 的核。
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  real-machine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: 真实 /proc 验证
+        run: bash scripts/validate.sh
+
+      - name: 上传证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-${{ github.run_id }}
+          path: validation/
+          retention-days: 30

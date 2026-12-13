@@ -202,7 +202,7 @@ var table = map[Lang]map[T]string{
 		Memory:            "memory",
 		Load:              "load",
 		Threads:           "threads",
-		ThreadsTotal:      "",
+		ThreadsTotal:      "total",
 		ThreadsBlocked:    "in D state (uninterruptible, kill -9 won't work)",
 		ThreadsNone:       ", none blocked",
 		ThreadSubsystem:   "stack says",

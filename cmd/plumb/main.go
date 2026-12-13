@@ -27,6 +27,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Oxen112774/plumb"
 	"github.com/Oxen112774/plumb/internal/config"
 	"github.com/Oxen112774/plumb/internal/diagnose"
 	"github.com/Oxen112774/plumb/internal/i18n"
@@ -40,7 +41,7 @@ import (
 // -ldflags "-X main.version=..." rather than keeping the same number correct in
 // two places. A binary that reports the wrong version is worse than one that
 // reports none: it is the first thing anyone checks when a fix does not land.
-var version = "1.0.3"
+var version = "1.0.5"
 
 // stdoutIsTerminal reports whether standard output is a console rather than a
 // pipe, a file or a CI log.
@@ -124,7 +125,9 @@ func run(args []string, usage io.Writer) error {
 		assert = fs.Bool("assert", false,
 			"发现警告及以上问题时以退出码 2 结束，便于接入巡检脚本")
 		showVersion = fs.Bool("version", false, "打印版本")
-		root        = fs.String("root", probe.DefaultRoot,
+		demo        = fs.Bool("demo", false,
+			"用内置演示数据出一份完整报告；不需要 Linux，下载后直接 plumb -demo")
+		root = fs.String("root", probe.DefaultRoot,
 			"文件系统根；指向 fixture 目录即可在非 Linux 上运行")
 		prevRoot = fs.String("prev-root", "",
 			"上一次采样的根目录；用于复现演示，给出后跳过等待")
@@ -194,7 +197,7 @@ func run(args []string, usage io.Writer) error {
 	// not be told that their machine has no /proc.
 	if set["why"] {
 		for _, name := range []string{
-			"json", "voice", "watch", "every", "rounds", "assert", "ai",
+			"demo", "json", "voice", "watch", "every", "rounds", "assert", "ai",
 			"root", "prev-root", "d", "mount", "top", "files",
 			"raw", "paste", "v", "lang", "ascii", "style",
 		} {
@@ -234,11 +237,26 @@ func run(args []string, usage io.Writer) error {
 		return fmt.Errorf("-raw 是纯文本模式，和 -json / -voice / -watch 不能同时用")
 	}
 
+	if *demo {
+		cur, prev, cleanup, derr := plumb.DemoRoots()
+		if derr != nil {
+			return fmt.Errorf("准备内置演示数据失败: %w", derr)
+		}
+		defer cleanup()
+		*root = cur
+		*prevRoot = prev
+		// A demo without a window is single-sample and shows only half the
+		// report; default to 1s when the user did not ask for an interval.
+		if *interval <= 0 {
+			*interval = time.Second
+		}
+	}
+
 	rootFS := probe.NewRoot(*root)
 	if !rootFS.Exists("proc") {
 		return fmt.Errorf("在 %s 下找不到 proc 目录\n"+
-			"       plumb 需要 Linux 的 /proc。若想在当前的系统上查看演示输出：\n"+
-			"       plumb -root testdata/demo/cur -prev-root testdata/demo/prev -d 1s",
+			"       plumb 需要 Linux 的 /proc。若想在当前系统上先看一眼效果：\n"+
+			"       plumb -demo",
 			rootFS.Path("proc"))
 	}
 
@@ -320,13 +338,20 @@ func run(args []string, usage io.Writer) error {
 // diagnoseOnce samples the machine twice and analyses the difference.
 func diagnoseOnce(root probe.Root, s settings) diagnose.Report {
 	var prev probe.Snapshot
-	if s.prevRoot != "" {
+	switch {
+	case s.prevRoot != "":
+		// Replay a stored previous snapshot; no sleep — the gap is whatever
+		// window the counters inside the two archives describe.
 		prev = probe.Take(probe.NewRoot(s.prevRoot), s.mount)
-	} else {
+	case s.interval > 0:
 		prev = probe.Take(root, s.mount)
-		if s.interval > 0 {
-			time.Sleep(s.interval)
-		}
+		time.Sleep(s.interval)
+	default:
+		// -d 0 (or negative): take only one snapshot. prev stays at its zero
+		// value, which Analyze reads as "no previous sample" → single-sample
+		// mode: the instantaneous findings (pressure, memory, swap, blocked
+		// threads) still run; the rate-based ones skip themselves rather than
+		// compute over a gap that does not exist.
 	}
 	cur := probe.Take(root, s.mount)
 

@@ -14,8 +14,6 @@ zero-dependency single binary, read-only `/proc`, every verdict cites its eviden
 <div align="center">
   <a href="https://github.com/Oxen112774/plumb/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Oxen112774/plumb/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/Oxen112774/plumb/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Oxen112774/plumb?label=release&color=22d3ee"></a>
-  <img alt="Downloads" src="https://img.shields.io/github/downloads/Oxen112774/plumb/total?color=22d3ee">
-  <img alt="Stars" src="https://img.shields.io/github/stars/Oxen112774/plumb?style=social">
   <img alt="License" src="https://img.shields.io/github/license/Oxen112774/plumb?color=22d3ee">
   <img alt="Go" src="https://img.shields.io/badge/go-1.24-00ADD8?logo=go&logoColor=white">
 </div>
@@ -34,6 +32,10 @@ Windows 是 zip（Windows 不认 tar.gz）：
 ```bat
 curl -sLO https://github.com/Oxen112774/plumb/releases/latest/download/plumb_windows_amd64.zip
 ```
+
+> Windows 没有 `/proc`，**不能诊断本机**。下载后先跑 `plumb -demo` 看一份完整的真实报告
+> （数据内嵌在二进制里，任意平台都能跑）；也可以用 `plumb -why` 查知识树，或用 `plumb -root`
+> 回放从 Linux 打包的快照。要诊断本机请在那台 Linux 上跑。
 
 有 Go 就 `go install github.com/Oxen112774/plumb/cmd/plumb@latest`。
 **完整归因需要 root**，见 [权限](#权限)。完整安装说明见 [安装](#安装)。
@@ -156,6 +158,20 @@ go run ./cmd/plumb -root testdata/demo/cur -prev-root testdata/demo/prev -d 1s
 | 依赖 | 一整套 | 只读 `/proc`，**一个子进程都不启动** |
 
 两者不是竞品。监控面板告诉你系统在抖，`plumb` 告诉你抖动是谁造成的。
+
+### 和 `top` / `atop` / `btop` / `pidstat` 的区别
+
+这些工具都很好，它们回答的是「现在每个进程用了多少」。plumb 多出来的那一层是**归因**：
+
+| | `top` / `htop` / `btop` | `pidstat` | plumb |
+| --- | --- | --- | --- |
+| 给你看 | 每个进程的 CPU / 内存占用 | 每个进程的磁盘、上下文切换、缺页 | 哪一项在拖住整机 + 元凶进程 + 证据出处 |
+| 线程卡在哪 | 不显示 | 不显示 | D 状态线程、卡在哪个内核函数（wchan）、哪个子系统（内核栈）、拿着哪些文件 |
+| 「CPU 不高却卡死」 | 看不出 | 看不出 | PSI 测的是「等待」，不是利用率 |
+| 「`kill -9` 杀不掉」 | 只看到状态 D | — | 告诉你它在等什么，别反复 kill |
+| 依赖 | 系统自带 | 部分发行版自带 | 单个二进制，只读 `/proc`，不启动任何子进程 |
+
+一句话：`top` 告诉你谁最忙，plumb 告诉你谁在让所有人等。两者一起用，不冲突。
 
 ## 说人话：`-voice`
 
@@ -356,8 +372,8 @@ CPU0 跑满、其余三个核空闲 —— 平均下来 42.5%，任何按整机�
 | 类别 | 片数 | 键长什么样 |
 | --- | --- | --- |
 | 内核等待点 | 51 | `io_schedule`、`jbd2_log_wait_commit` —— wchan 里出现的符号 |
-| 等待子系统 | 10 | `NFS/RPC`、`ext4/jbd2 日志` —— 内核栈反推出来的卡点归属 |
-| 判定项 | 12 | `磁盘 IO`、`被堵住的线程` —— 报告里打印的判定名 |
+| 等待子系统 | 22 | `NFS/RPC`、`ext4/jbd2 日志` —— 内核栈反推出来的卡点归属 |
+| 判定项 | 13 | `磁盘 IO`、`被堵住的线程` —— 报告里打印的判定名 |
 | 数据来源 | 16 | `/proc/pressure/io`、`/proc/meminfo` —— 证据行里的文件 |
 
 不给值就列出全部（同样为控制篇幅，中间用 `…` 省掉了大部分）：

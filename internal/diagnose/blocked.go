@@ -129,8 +129,8 @@ func (a *analysis) ruleBlockedThreads() *Finding {
 
 	evidence := []Evidence{
 		{Source: "/proc/<pid>/task", Detail: a.msg(
-			"全机 %d 个线程中 %d 个处于 D 状态（不可中断睡眠，信号无法送达）",
-			"%d of the machine's %d threads are in D state (uninterruptible sleep; signals do not land)",
+			"全机 %[2]d 个线程中，%[1]d 个处于 D 状态（不可中断睡眠，信号无法送达）",
+			"%[1]d of the machine's %[2]d threads are in D state (uninterruptible sleep; signals do not land)",
 			a.cur.Threads.Blocked, a.cur.Threads.Total)},
 		{Source: "/proc/<pid>/wchan", Detail: a.msg(
 			"wchan 给出线程此刻停在内核的哪个函数上，即它在等什么",
@@ -332,8 +332,8 @@ func (a *analysis) ruleCoreSkew() *Finding {
 		strings.Join(names, a.msg("、", ", ")), busiest, a.cpu.Busy)
 
 	evidence := []Evidence{
-		{Source: "plumb", Detail: a.msg("%d 个核心中有 %d 个被单个线程占满，其余核心空闲",
-			"%d of %d cores are held solid by a single thread; the rest are idle",
+		{Source: "plumb", Detail: a.msg("%[2]d 个核心中有 %[1]d 个被单个线程占满，其余核心空闲",
+			"%[1]d of %[2]d cores are held solid by a single thread; the rest are idle",
 			len(peaks), len(loads))},
 		{Source: "/proc/stat", Detail: a.msg("整机 busy=%.1f%% user=%.1f%% system=%.1f%%",
 			"machine busy=%.1f%% user=%.1f%% system=%.1f%%",
