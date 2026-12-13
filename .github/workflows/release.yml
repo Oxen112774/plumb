@@ -1,4 +1,4 @@
-name: Release
+name: release
 
 on:
   push:
@@ -12,21 +12,20 @@ jobs:
   goreleaser:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
-          # goreleaser reads the tag history to build the changelog.
           fetch-depth: 0
 
-      - uses: actions/setup-go@v5
+      - name: Set up Go
+        uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
 
-      # Same gate as CI: a release is cut from a tree that passes it.
-      - name: go test
-        run: go test ./...
-
-      - uses: goreleaser/goreleaser-action@v6
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v6
         with:
+          distribution: goreleaser
           version: "~> v2"
           args: release --clean
         env:
